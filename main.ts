@@ -1,0 +1,31 @@
+// BotArena v3 — 12-bot sealed-bid duel arena: league, playoff, analytics,
+// builder, 20-seed sweeps, bid scatter, what-if bid lab, printable report.
+// Entry hand-in for u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b.
+// Copies game/ and screenshots/ beside this file into /output (or
+// MAKEFUN_OUTPUT_DIR locally) and writes dossier.json with the vendored
+// make.fun library, byte-identical across the grader's two runs.
+// Screenshots: 1-arena (live duel cover), 2-replay (seed+hash), 3-leaderboard, 4-versions.
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildDossier, type DossierCaps } from "./vendor/makefun-game.ts";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+
+const caps: DossierCaps = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
+
+mkdirSync(out, { recursive: true });
+cpSync(join(here, "game"), join(out, "game"), { recursive: true });
+mkdirSync(join(out, "screenshots"), { recursive: true });
+if (existsSync(join(here, "screenshots"))) {
+  cpSync(join(here, "screenshots"), join(out, "screenshots"), { recursive: true });
+}
+writeFileSync(join(out, "dossier.json"), buildDossier(out, caps));
+console.log("botarena v3 (12 bots, sealed-bid duels, hash-verified replay scrubber, roster, league+playoff, analytics heatmap, version compare + bid scatter, 20-seed sweep, what-if bid lab, custom-bot builder, print report): game, screenshots and dossier.json written to " + out);
