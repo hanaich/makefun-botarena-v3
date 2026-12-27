@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BotArena v3 — 12-bot sealed-bid duel arena: live duels, hash-verified replays, league, sweeps, scatter, what-if bid lab</title>
+<title>BotArena v4 — 12-bot sealed-bid duel arena: live duels, A/B version duels, capacity-ledger hash-chain replays, league, sweeps, scatter, what-if bid lab</title>
 <style>
   :root{--bg:#0b0f1a;--panel:#141b2e;--panel2:#1a2340;--ink:#f2f5ff;--mut:#9fb0d8;--line:#2a3760;
     --gold:#ffb020;--teal:#38e1c6;--blue:#7aa2ff;--pink:#ff6b9d;--green:#9be15d;--violet:#b18cff;--red:#ff5d5d}
@@ -174,6 +174,46 @@
   .scrub input[type=range]{height:26px}.replayfoot{margin-top:5px}
   .leaguefit .match{font-size:16px;padding:6px 14px}.leaguefit .group{margin:7px 0 5px}
   .scatterbox{padding:8px 12px;margin-top:8px}.scatterbox .sweepchip{display:inline-block;margin-top:6px}
+  /* v4: cover numbers readable at 768x480, capacity ledger, A/B delta table */
+  .bidnum{font-size:34px;color:var(--gold)} .capnum{font-size:19px;color:var(--ink)}
+  .score{font-size:58px}.botname{font-size:38px}.bid{font-size:21px}
+  .ledger{background:var(--panel);border:2px solid var(--teal);border-radius:14px;padding:8px 14px}
+  .ledgerlines{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;
+    font-weight:700;line-height:1.5;margin:5px 0;white-space:nowrap;overflow:hidden}
+  .abbox{background:#101830;border:2px solid var(--violet);border-radius:14px;
+    padding:8px 14px;margin-top:10px}
+  .abgrid{display:flex;gap:22px;align-items:center;flex-wrap:wrap;font-size:17px;font-weight:800}
+  .abgrid .diffbig{font-size:40px}
+  .abbox .chips{margin-top:6px}.abbox .chip{font-size:13.5px;padding:4px 9px}
+  .compact .score{font-size:38px}.compact .bidnum{font-size:28px}
+  /* fit ledger + A/B inside the 800px frame on every shot screen */
+  .rules{font-size:14px;padding:5px 10px}
+  .compact .blurb{display:none}
+  .compact .replayhead .seed52,.compact .replayhead .hash52{font-size:48px}
+  .ledgerlines{font-size:12.5px;line-height:1.45}
+  .replayfoot svg{width:100%;height:38px}
+  .chip{font-size:14px;padding:4px 9px}
+  .abbox{padding:7px 12px;margin-top:8px}.abgrid .diffbig{font-size:34px}
+  .abgrid{font-size:15.5px;gap:16px}.abbox .chip{font-size:12.5px;padding:3px 8px}
+  .scatterbox{margin-top:7px;padding:7px 12px}
+  .leaguefit .tight th,.leaguefit .tight td{padding:2px 12px;font-size:15.5px}
+  .leaguefit .match{padding:5px 12px;font-size:15px}
+  .scatterbox svg{height:62px;width:auto}
+  th,td{padding:5px 12px;font-size:16px}.diffbig{font-size:40px}
+  h2{font-size:26px}.sub{margin-bottom:5px;font-size:14.5px}
+  .wrap{padding:5px 20px 6px}.logo{font-size:27px}.tag{font-size:13px}
+  nav button,.btn{padding:5px 10px;font-size:13.5px}
+  .rules{font-size:13.5px;margin:5px 0}
+  .compact .botname{font-size:26px}.compact .score{font-size:34px}
+  .compact .order .big{font-size:34px}.compact .order .nums b{font-size:26px}
+  .compact .strip div{height:22px}.compact .verdict{font-size:18px}
+  .compact .replayhead{padding:7px 16px;margin-bottom:7px}
+  .scatterbox svg{height:50px}
+  td,th{padding:4px 12px}
+  footer{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px}
+  .sweepchip{font-size:14.5px}
+  .abgrid{flex-wrap:nowrap;font-size:14.5px;gap:14px;white-space:nowrap}
+  .abgrid .diffbig{font-size:30px}
   @media print{nav,.controls,.seedbar,footer{display:none}body{background:#fff;color:#000}}
   @media(max-width:900px){.duel{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.score{font-size:56px}.roster{grid-template-columns:1fr 1fr}.bracket{grid-template-columns:1fr}.replayfoot{grid-template-columns:1fr}.chips{flex-wrap:wrap}}
 </style>
