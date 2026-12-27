@@ -1,5 +1,6 @@
-// BotArena v3 — 12-bot sealed-bid duel arena: league, playoff, analytics,
-// builder, 20-seed sweeps, bid scatter, what-if bid lab, printable report.
+// BotArena v4 — 12-bot sealed-bid duel arena: league, playoff, analytics,
+// builder, 20-seed sweeps, bid scatter, what-if bid lab, printable report,
+// A/B version duels on identical streams, capacity ledger + hash-chain replay.
 // Entry hand-in for u-freigeist-build-botarena-a-replayable-duel-arena-99ce2e6b.
 // Copies game/ and screenshots/ beside this file into /output (or
 // MAKEFUN_OUTPUT_DIR locally) and writes dossier.json with the vendored
@@ -28,4 +29,4 @@ if (existsSync(join(here, "screenshots"))) {
   cpSync(join(here, "screenshots"), join(out, "screenshots"), { recursive: true });
 }
 writeFileSync(join(out, "dossier.json"), buildDossier(out, caps));
-console.log("botarena v3 (12 bots, sealed-bid duels, hash-verified replay scrubber, roster, league+playoff, analytics heatmap, version compare + bid scatter, 20-seed sweep, what-if bid lab, custom-bot builder, print report): game, screenshots and dossier.json written to " + out);
+console.log("botarena v4 (12 bots, sealed-bid duels, hash-chain replay scrubber + capacity ledger, roster, league+playoff, analytics heatmap, version compare + A/B version duel + bid scatter, 20-seed sweep, what-if bid lab, custom-bot builder, print report): game, screenshots and dossier.json written to " + out);
