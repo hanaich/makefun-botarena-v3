@@ -12,6 +12,8 @@ import { winRateMatrix, bidDistribution, duelCurves, runPlayoff,
   testCustomBot } from "./analytics.js";
 import { runHeadToHeadSweep, bidScatterPoints, whatIfBidOutcome,
   cheapestWinningBid, runGauntlet, printableDuelReport } from "./sweep-scatter.js";
+import { runVersionAbDuel, capacityLedgerAtStep, hashChainForDuel,
+  verifyHashChain } from "./ab-ledger.js";
 
 const params = new URLSearchParams(location.search);
 const shot = params.get("shot") || "";
@@ -43,11 +45,10 @@ function header() {
     ["leaderboard", "🏆 League"], ["analytics", "📊 Analytics"], ["versions", "⇄ Versions"],
     ["builder", "🛠 Builder"], ["developer", "</> Developer"]];
   return `<header><div><div class="logo"><b>BOT</b><span>ARENA</span></div>
-    <div class="tag">12-bot sealed-bid duel arena · hash-verified replays · league + playoff · 20-seed sweeps · what-if bid lab</div></div>
+    <div class="tag">12-bot sealed-bid duel arena · A/B version duels · capacity ledger + hash-chain replay · league + playoff · what-if bid lab</div></div>
     <nav>${tabs.map(([id, label]) => `<button data-screen="${id}" class="${state.screen === id ? "on" : ""}">${label}</button>`).join("")}</nav></header>
-  <div class="rules">30 orders · size 1–5 · ceiling 8–28 · <b>cost 3 / unit</b> · each bot <b>24 capacity</b> ·
-    <i>lowest valid bid wins</i> · equal bids → <b>Seat A priority</b> · no valid bid → nobody ·
-    sequence played <b>twice, seats swapped</b></div>`;
+  <div class="rules">30 orders · size 1–5 · ceiling 8–28 · <b>cost 3/unit</b> · <b>24 capacity</b> each ·
+    <i>lowest valid bid wins</i> · equal → <b>Seat A priority</b> · no valid bid → nobody · <b>twice, seats swapped</b></div>`;
 }
 function seedBar() {
   const opts = (sel) => BUILTIN_BOTS.map((b) =>
@@ -77,10 +78,10 @@ function botPanel(botId, seatLabel, score, cap, bidHtml, isWinner, wonCount) {
     <div class="seat">${seatLabel} · ${b.style}</div>
     <div class="botname" style="color:${b.color}">${b.name} <span class="botver">${b.version}</span></div>
     <div class="score">${score}<small> pts total</small><span class="wonbadge">🏆 ${wonCount} orders won</span></div>
-    <div class="caplab">CAPACITY ${cap} / ${START_CAPACITY} units</div>
+    <div class="caplab">CAPACITY <b class="capnum">${cap} / ${START_CAPACITY}</b> left · ${START_CAPACITY - cap} spent</div>
     <div class="capbar"><div class="capfill" style="width:${(cap / START_CAPACITY) * 100}%"></div></div>
     <div class="bid">${bidHtml}</div>
-    <div class="caplab">${esc(b.blurb)}</div></div>`;
+    <div class="caplab blurb">${esc(b.blurb)}</div></div>`;
 }
 function bidHtml(row, side) {
   if (!row) return `<span class="sealed">🔒 sealed bid…</span>`;
@@ -88,7 +89,7 @@ function bidHtml(row, side) {
   const valid = side === "A" ? row.validA : row.validB;
   const reason = side === "A" ? row.reasonA : row.reasonB;
   if (bid === null) return `PASS <span class="invalid">(${esc(reason)})</span>`;
-  return `BID <b>${bid}</b> ${valid ? "✓ valid" : `<span class="invalid">✗ ${esc(reason)}</span>`}`;
+  return `SEALED BID <b class="bidnum">${bid}</b> ${valid ? "✓ valid" : `<span class="invalid">✗ ${esc(reason)}</span>`}`;
 }
 function orderStrip(step) {
   const playing = step > 30 ? 2 : 1;
@@ -122,7 +123,7 @@ function duelView(step, controlsHtml) {
     ${botPanel(seatAId, "SEAT A · tie priority", scoreOf(seatAId), capOf(seatAId), bidHtml(row, "A"), row && row.winner === seatAId, wonOf(seatAId))}
     <div class="order"><div class="ono">PLAYING ${s.playing}/2 · ORDER ${order.index} / 30</div>
       <div class="big">📦 × ${order.size}</div>
-      <div class="nums"><div>SIZE<b>${order.size}</b></div><div>CEILING<b>${order.ceiling}</b></div><div>COST 3×${order.size}<b>${order.cost}</b></div></div>
+      <div class="nums"><div>SIZE<b>${order.size}</b></div><div>CEILING<b>${order.ceiling}</b></div><div>COST 3×${order.size}<b>${order.cost}</b></div><div>HEADROOM<b>${order.ceiling - order.cost}</b></div></div>
       <div class="verdict">${verdict}</div></div>
     ${botPanel(seatBId, "SEAT B", scoreOf(seatBId), capOf(seatBId), bidHtml(row, "B"), row && row.winner === seatBId, wonOf(seatBId))}
   </div>${orderStrip(step)}${controlsHtml}${finalLine}`;
@@ -139,9 +140,9 @@ function controls() {
 }
 function standingsChips() {
   const top = league().rows.slice(0, 5);
-  return `<div class="chips"><span class="caplab">🏆 LEAGUE TOP 5 · ${league().fixtures.length} duels</span>
+  return `<div class="chips"><span class="chip">🏆 LEAGUE TOP 5 · ${league().fixtures.length} duels</span>
     ${top.map((r) => `<span class="chip"><b>${r.rank}.</b> <span style="color:${r.bot.color}">${r.bot.name} ${r.bot.version}</span>
-      ${r.points} pts <span class="rt">★${r.rating}</span></span>`).join("")}</div>`;
+      ${r.points}pts <span class="rt">★${r.rating}</span></span>`).join("")}</div>`;
 }
 function whatIfStrip() {
   const row = rowAtStep(duel, Math.max(1, state.step));
@@ -183,6 +184,17 @@ function sparkline() {
     <line x1="${xAt}" y1="2" x2="${xAt}" y2="50" stroke="#ffffff" stroke-width="2"/></svg>
     <div class="caplab">score curves (solid) + capacity left (dashed) · gold ${esc(botName(duel.botX))} · teal ${esc(botName(duel.botY))} · white line = scrubber position</div>`;
 }
+function ledgerHtml() {
+  const ledger = capacityLedgerAtStep(duel, Math.max(1, state.step), 3);
+  const chain = hashChainForDuel(duel);
+  const check = verifyHashChain(duel, chain.links);
+  const stepHash = chain.links[Math.max(1, state.step) - 1].hash.slice(0, 10);
+  const lines = ledger.entries.map((e) =>
+    `<div>P${e.playing} #${e.index} 📦${e.size} · A ${esc(botName(e.seatA))} bid ${e.bidA ?? "pass"} cap ${e.capABefore}→${e.capAAfter} · B ${esc(botName(e.seatB))} bid ${e.bidB ?? "pass"} cap ${e.capBBefore}→${e.capBAfter} · ${e.winner ? esc(botName(e.winner)) + " +" + e.profit : "nobody"} ${e.auditOk ? "✓" : "✗"}</div>`).join("");
+  return `<div class="caplab">🧾 CAPACITY LEDGER — last ${ledger.entries.length} orders, audited unit by unit (only the winner's capacity drops, by order size) · ${ledger.allAuditOk ? "✓ all " + ledger.total + " steps audit-clean" : "✗ audit break"}</div>
+    <div class="ledgerlines">${lines}</div>
+    <div class="caplab">⛓ HASH CHAIN step ${Math.max(1, state.step)}/60 #${stepHash}… · head #${chain.head.slice(0, 10)}… · <span class="verify">${check.ok ? "✓ " + check.stepsChecked + "/60 links verified — one edited bid breaks every later link" : "✗ chain broken at step " + check.firstBrokenStep}</span></div>`;
+}
 function replayScreen() {
   const row = rowAtStep(duel, Math.max(1, state.step));
   const tp = turningPoint(duel);
@@ -201,8 +213,9 @@ function replayScreen() {
     <div class="scrub"><span class="pos">⏩ Scrub 0–60</span>
       <input type="range" id="scrubber" min="0" max="60" step="1" value="${state.step}">
       <span class="pos">${state.step} / 60</span></div>
-    <div class="replayfoot"><div class="why">Why: ${esc(explainRowForBot(row, duel.botX))}</div>
-    <div>${sparkline()}</div></div></section>`;
+    <div class="replayfoot"><div><div class="why">Why: ${esc(explainRowForBot(row, duel.botX))}</div>
+    ${sparkline()}</div>
+    <div class="ledger">${ledgerHtml()}</div></div></section>`;
 }
 function rosterScreen() {
   const rows = new Map(league().rows.map((r) => [r.bot.id, r]));
@@ -307,8 +320,7 @@ function versionsScreen() {
     <td>${c.yBid ?? "pass"} → ${c.yResult} ${c.yProfit ? "+" + c.yProfit : ""}</td>
     <td class="${c.delta >= 0 ? "pos" : "neg"}"><b>${c.delta >= 0 ? "+" : ""}${c.delta}</b></td></tr>`).join("");
   return `<section class="screen on"><h2>⇄ Version comparison — identical tasks</h2>
-    <p class="sub">Version X and Y face the <b>same 3 opponents</b> on the <b>same 5 seeds</b> (${cmp.fixtures} duels each) — only the bot version changes.
-    <b>${esc(cmp.verdict)}:</b> ${cmp.gainedCount} orders gained (+${cmp.gainedPts}), ${cmp.lostCount} lost (${cmp.lostPts}).</p>
+    <p class="sub">X and Y face the <b>same 3 opponents, same 5 seeds</b> (${cmp.fixtures} duels each) — only the version changes. <b>${esc(cmp.verdict)}:</b> ${cmp.gainedCount} gained (+${cmp.gainedPts}), ${cmp.lostCount} lost (${cmp.lostPts}).</p>
     <div class="seedbar"><label>Version X <select id="verX">${opts(state.verX)}</select></label>
       <label>Version Y <select id="verY">${opts(state.verY)}</select></label>
       <div class="hashbox"><div class="lab">TOTAL X → Y · DIFFERENCE</div>
@@ -317,11 +329,23 @@ function versionsScreen() {
       <tr><td><b>Duels won</b></td><td>${cmp.winsX}W ${cmp.drawsX}D</td><td>${cmp.winsY}W ${cmp.drawsY}D</td><td></td></tr></table>
       <div class="scatterbox">
       <div class="sweepchip">⚔ HEAD-TO-HEAD SWEEP 20 seeds: ${esc(botName(state.verX))} ${sweepXY.winsX}W ${sweepXY.draws}D ${sweepXY.winsY}W ${esc(botName(state.verY))} · avg ${sweepXY.avgX.toFixed(0)}:${sweepXY.avgY.toFixed(0)}</div>
-      <div class="caplab" style="margin-top:7px">Developer: bid(view) -&gt; integer | null (pass) · valid: cost &lt; bid ≤ ceiling, capacity ≥ size · log export/import + hash + print report: Developer tab</div></div></div>
+      <div class="caplab" style="margin-top:7px">Developer: bid(view) -&gt; integer | null · valid: cost &lt; bid ≤ ceiling, capacity ≥ size · Developer tab</div></div></div>
     <div><div class="caplab" style="margin-bottom:6px">ORDERS WHERE THE RESULT CHANGED (${cmp.changedOrders.length} total, biggest first)</div>
       <div class="scrollbox"><table><tr><th>Fixture · order</th><th>Order</th><th>X</th><th>Y</th><th>Δ</th></tr>${changed}</table></div>
       <div class="scatterbox"><div class="caplab">BID SCATTER — ${esc(botName(state.verY))} asks (margin ↑) vs headroom · ${scatter.won}/${scatter.bids} bids won (${scatter.winRate}%) · avg winning margin +${scatter.avgMarginWon.toFixed(1)}</div>
-      ${scatterSvg}</div></div></div></section>`;
+      ${scatterSvg}</div></div></div>${abDuelHtml()}</section>`;
+}
+function abDuelHtml() {
+  const ab = runVersionAbDuel(botById(state.verX), botById(state.verY), 10);
+  const seedCells = ab.rows.map((r) =>
+    `<span class="chip">${r.seed} ${r.totalX}:${r.totalY} <b class="${r.delta >= 0 ? "pos" : "neg"}">${r.delta >= 0 ? "+" : ""}${r.delta}</b></span>`).join("");
+  return `<div class="abbox"><div class="caplab">⚔ A/B VERSION DUEL — ${esc(botName(state.verX))} vs ${esc(botName(state.verY))} head-to-head, identical order streams, 10 seeds × 60 orders (seats swapped every duel)</div>
+    <div class="abgrid"><span class="diffbig">${ab.totalX} → ${ab.totalY} <span class="${ab.delta >= 0 ? "pos" : "neg"}">${ab.delta >= 0 ? "+" : ""}${ab.delta}</span></span>
+    <span>duels <b>${ab.winsX}W ${ab.draws}D ${ab.winsY}W</b> · orders won <b>${ab.ordersX} : ${ab.ordersY}</b> (${ab.ordersNobody} nobody)</span>
+    <span>capacity spent <b>${ab.capSpentX} : ${ab.capSpentY}</b> · pts/capacity <b>${ab.effX.toFixed(2)} → ${ab.effY.toFixed(2)}</b></span>
+    <span>avg margin <b>+${ab.avgMarginX.toFixed(1)} → +${ab.avgMarginY.toFixed(1)}</b></span></div>
+    <div class="chips">${seedCells}</div>
+    <div class="caplab">${esc(ab.verdict)} — same streams, so the delta is the version change alone.</div></div>`;
 }
 function builderScreen() {
   const p = state.custom;
@@ -395,7 +419,7 @@ function render() {
     leaderboard: leaderboardScreen, analytics: analyticsScreen, versions: versionsScreen,
     builder: builderScreen, developer: developerScreen };
   app.innerHTML = header() + screens[state.screen]() +
-    `<footer>BotArena v3 · offline static app · same seed + same bots = same duel log (#${hashDuelLog(duel)}), re-run verified · Seat A tie priority, fixed · 12 bots · league + playoff · sweep · scatter · what-if lab · builder · print report</footer>`;
+    `<footer>BotArena v4 · offline static app · same seed + same bots = same duel log (#${hashDuelLog(duel)}), re-run + hash-chain verified · Seat A tie priority, fixed · 12 bots · A/B version duels · capacity ledger · league + playoff · sweep · scatter · what-if lab · builder · print report</footer>`;
   wire();
 }
 function stopTimer() { if (state.timer) clearInterval(state.timer); state.timer = null; state.playing = false; }
